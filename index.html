@@ -9,194 +9,332 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
 
     <style>
-        /* ===== Reset & Base ===== */
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: 'Poppins', sans-serif;
-        }
 
-        body, html {
-            height: 100%;
-            overflow-y: hidden;
-        }
+/* ===== RESET ===== */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Poppins', sans-serif;
+}
 
-        a {
-            text-decoration: none;
-        }
+html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
 
-        /* ===== Header ===== */
-        header {
-            width: 100%;
-            padding: 15px 50px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            position: fixed;
-            top: 0;
-            left: 0;
-            z-index: 100;
-            background: linear-gradient(pink, lightblue);
-            box-shadow: 0 2px 10px rgba(0,0,0,0.15);
-        }
+a {
+    text-decoration: none;
+}
 
-        /* Logo Section */
-        .logo-box {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
+/* ===== HEADER ===== */
+header {
+    width: 100%;
+    height: 120px;
+    padding: 15px 6%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 100;
 
-        .logo-box img {
-            width: 45px;
-            height: 45px;
-            border-radius: 50%;
-            object-fit: cover;
-        }
+    background: rgba(3, 17, 38, 0.88);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid rgba(56, 189, 248, 0.18);
+    box-shadow: 0 5px 20px rgba(0, 0, 0, 0.20);
+}
 
-        .logo-box h1 {
-            font-size: 1.6rem;
-            font-weight: 600;
-            color: #000;
-        }
+/* LOGO */
+.logo-box {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+}
 
-        /* Right Buttons */
-        .nav-actions {
-            display: flex;
-            gap: 15px;
-        }
+.logo-box img {
+    width: 85px;
+    height: 85px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid #00c8f5;
+}
 
+.logo-box h1 {
+    font-size: 2.5rem;
+    font-weight: 600;
+    color: #ffffff;
+    letter-spacing: -1px;
+}
 
-        header .btn {
-            margin-left: 15px;
-            padding: 10px 25px;
-            font-size: 1rem;
-            border: 2px solid #007BFF;
-            border-radius: 25px;
-            background: linear-gradient(135deg, orange, yellow);
-            color: black;
-            cursor: pointer;
-            transition: all 0.3s ease;
-        }
+.logo-box h1 span {
+    color: #00c8f5;
+}
 
-        header .btn:hover {
-            background-color: #007BFF;
-            color: white;
-            transform: scale(1.05);
-        }
+/* NAVIGATION BUTTONS */
+.nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
 
-       
+header .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 145px;
+    padding: 15px 28px;
+    font-size: 1rem;
+    font-weight: 500;
+    border: 2px solid #ffffff;
+    border-radius: 35px;
+    background: transparent;
+    color: #ffffff;
+    transition: 0.3s ease;
+}
 
-        /* ===== Hero Section ===== */
-        .hero {
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            text-align: center;
-            height: 100vh;
-            width: 100%;
-            padding: 0 20px;
-            background: url('https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=1650&q=80') no-repeat center center/cover;
-            position: relative;
-        }
+header .btn:last-child {
+    background: #00c8f5;
+    border-color: #00c8f5;
+    color: #031525;
+}
 
-        .hero::before {
-            content: "";
-            position: absolute;
-            top: 0; left: 0;
-            width: 100%; height: 100%;
-            background-color: rgba(0,0,0,0.45); /* darker overlay for readability */
-            z-index: 0;
-        }
+header .btn:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 22px rgba(0, 200, 245, 0.25);
+}
 
-        .hero-content {
-            position: relative;
-            z-index: 1;
-            max-width: 800px;
-        }
+header .btn:last-child:hover {
+    background: #38bdf8;
+}
 
-        .hero h1 {
-            font-size: 3.5rem;
-            color: #ffffff;
-            margin-bottom: 20px;
-        }
+header .logo,
+header h2 {
+    color: #ffffff;
+}
 
-        .hero p {
-            font-size: 1.2rem;
-            margin-bottom: 30px;
-            color: #f0f0f0;
-        }
+header a {
+    color: #e2e8f0;
+    text-decoration: none;
+    transition: 0.3s ease;
+}
 
-        .hero .feature-btn {
-            padding: 12px 30px;
-            font-size: 1.1rem;
-            border: 2px solid #007BFF;
-            border-radius: 30px;
-            background: linear-gradient(135deg, orange,yellow);
-            color: black;
-            cursor: pointer;
-            transition: all 0.3s ease;
-        }
+header a:hover {
+    color: #38bdf8;
+}
 
-        .hero .feature-btn:hover {
-            background-color: #007BFF;
-            color: white;
-            transform: scale(1.05);
-        }
+/* ===== HERO SECTION ===== */
+.hero {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    text-align: left;
 
-        /* ===== Footer ===== */
-        footer {
-            position: fixed;
-            bottom: 0;
-            left: 0;
-            width: 100%;
-            text-align: center;
-            padding: 12px 0;
-            background: linear-gradient(pink, lightblue);
-            color: black;
-            font-size: 0.9rem;
-            letter-spacing: 0.5px;
-            z-index: 100;
-        }
+    width: 100%;
+    height: 100vh;
+    padding: 120px 6% 100px;
 
+    background:
+        linear-gradient(
+            90deg,
+            rgba(3, 12, 25, 0.92) 0%,
+            rgba(3, 12, 25, 0.75) 30%,
+            rgba(3, 12, 25, 0.35) 48%,
+            rgba(3, 12, 25, 0.00) 68%
+        ),
+        url('assets/Images/modern.jpg');
 
-        /* ===== Responsive ===== */
-        @media(max-width: 768px) {
-            header {
-                padding: 15px 30px;
-            }
-            .hero h1 {
-                font-size: 2.8rem;
-            }
-            .hero p {
-                font-size: 1rem;
-            }
-            .hero .feature-btn {
-                padding: 10px 25px;
-                font-size: 1rem;
-            }
-        }
+    background-size: cover;
+    background-position: right center;
+    background-repeat: no-repeat;
 
-        @media(max-width: 480px) {
-            header {
-                flex-direction: column;
-            }
-            header .btn {
-                margin: 5px 0;
-            }
-            .hero h1 {
-                font-size: 2.2rem;
-            }
-            .hero p {
-                font-size: 0.95rem;
-            }
-            .hero .feature-btn {
-                padding: 8px 20px;
-                font-size: 0.9rem;
-            }
-        }
+    position: relative;
+}
+
+/* HERO CONTENT */
+.hero-content {
+    position: relative;
+    z-index: 1;
+    max-width: 800px;
+}
+
+/* HERO HEADING */
+.hero h1 {
+    font-size: clamp(3.5rem, 6vw, 6.5rem);
+    line-height: 1.05;
+    font-weight: 700;
+    color: #ffffff;
+    margin-bottom: 25px;
+    letter-spacing: -2px;
+}
+
+.hero h1 span {
+    color: #00c8f5;
+}
+
+/* HERO DESCRIPTION */
+.hero p {
+    max-width: 750px;
+    font-size: 1.25rem;
+    line-height: 1.7;
+    margin-bottom: 35px;
+    color: #e2e8f0;
+}
+
+/* EXPLORE BUTTON */
+.hero .feature-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 40px;
+    font-size: 1.15rem;
+    font-weight: 600;
+    border: none;
+    border-radius: 40px;
+    background: #00c8f5;
+    color: #031525;
+    cursor: pointer;
+    transition: 0.3s ease;
+}
+
+.hero .feature-btn:hover {
+    background: #38bdf8;
+    transform: translateY(-4px);
+    box-shadow: 0 12px 28px rgba(0, 200, 245, 0.3);
+}
+
+/* ===== FOOTER ===== */
+footer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 85px;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    padding: 15px;
+    background: rgba(3, 17, 38, 0.92);
+    backdrop-filter: blur(12px);
+    border-top: 1px solid rgba(0, 200, 255, 0.55);
+    box-shadow: 0 -5px 20px rgba(0, 0, 0, 0.18);
+
+    color: #cbd5e1;
+    font-size: 1rem;
+    letter-spacing: 0.3px;
+    z-index: 100;
+}
+
+/* ===== TABLET ===== */
+@media(max-width: 768px) {
+    header {
+        height: 95px;
+        padding: 12px 4%;
+    }
+
+    .logo-box {
+        gap: 12px;
+    }
+
+    .logo-box img {
+        width: 58px;
+        height: 58px;
+    }
+
+    .logo-box h1 {
+        font-size: 1.7rem;
+    }
+
+    header .btn {
+        min-width: auto;
+        padding: 11px 20px;
+        font-size: 0.85rem;
+    }
+
+    .hero {
+        padding: 110px 5% 90px;
+        background-position: center;
+    }
+
+    .hero h1 {
+        font-size: 3.5rem;
+    }
+
+    .hero p {
+        font-size: 1rem;
+    }
+
+    footer {
+        height: 65px;
+        font-size: 0.85rem;
+    }
+}
+
+/* ===== MOBILE ===== */
+@media(max-width: 480px) {
+    html, body {
+        overflow-y: auto;
+    }
+
+    header {
+        height: auto;
+        min-height: 90px;
+        padding: 12px 15px;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .logo-box img {
+        width: 48px;
+        height: 48px;
+    }
+
+    .logo-box h1 {
+        font-size: 1.5rem;
+    }
+
+    .nav-actions {
+        gap: 8px;
+    }
+
+    header .btn {
+        padding: 9px 16px;
+        font-size: 0.78rem;
+    }
+
+    .hero {
+        min-height: 100vh;
+        height: auto;
+        padding: 160px 22px 100px;
+        background-position: center;
+    }
+
+    .hero h1 {
+        font-size: 2.8rem;
+        letter-spacing: -1px;
+    }
+
+    .hero p {
+        font-size: 0.95rem;
+        line-height: 1.7;
+    }
+
+    .hero .feature-btn {
+        padding: 14px 25px;
+        font-size: 0.95rem;
+    }
+
+    footer {
+        position: relative;
+        height: 60px;
+        font-size: 0.75rem;
+    }
+}
 
     </style>
 </head>
@@ -206,7 +344,7 @@
     <header>
     <div class="logo-box">
         <img src="assets/Images/dine.jpg" alt="DineFlow Logo">
-        <h1>DineFlow</h1>
+        <h1>Dine<span>Flow</span></h1>
     </div>
 
     <div class="nav-actions">
@@ -219,7 +357,7 @@
     <!-- Hero Section -->
     <section class="hero">
         <div class="hero-content">
-            <h1>Welcome to DineFlow</h1>
+            <h1>Welcome to <span>DineFlow</span></h1>
             <p>Seamlessly browse multiple hotels, explore menus, and place your orders online with our modern digital platform. Enjoy convenience and premium experience at your fingertips.</p>
             <a href="register.php" class="feature-btn">Explore Now</a>
         </div>
@@ -227,7 +365,7 @@
 
     <!-- Footer -->
     <footer>
-        © 2026 Reserved by DineFlow
+        © 2026 Reserved by Dine<span color="lightblue">Flow</span>. 
     </footer>
 
 </body>

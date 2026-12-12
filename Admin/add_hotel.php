@@ -38,7 +38,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST")
                 if($stmt->execute()) {
                     $hotel_id = $conn->insert_id;
 
-                    // Check if manager email already exists
+                    // To check if manager email already exists
                     $check_email = $conn->prepare("SELECT id FROM managers WHERE email=?");
                     $check_email->bind_param("s", $manager_email);
                     $check_email->execute();
