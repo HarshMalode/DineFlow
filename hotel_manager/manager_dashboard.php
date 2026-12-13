@@ -1,4 +1,8 @@
 <?php
+error_reporting(E_ALL);
+ini_set('display_errors', 1);
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
 session_start();
 include '../db.php';
 
@@ -87,6 +91,7 @@ header p{color:#94a3b8;margin-top:5px;}
         <li><a class="active" href="manager_dashboard.php">🏠 Dashboard</a></li>
         <li><a href="view_order.php">📦 View Orders</a></li>
         <li><a href="manager_menu.php">🍽 Manage Menu</a></li>
+        <li><a href="manage_tables.php">🪑 Manage Tables</a></li>
         <li><a href="manager_profile.php">👤 Profile</a></li>
         <li><a href="../logout.php">🔒 Logout</a></li>
     </ul>

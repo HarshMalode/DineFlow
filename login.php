@@ -18,22 +18,81 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $stmt->bind_result($id, $db_username, $db_password, $role);
         $stmt->fetch();
 
-        if ($password === $db_password) {
+            
+    if ($password === $db_password) {
 
-            $_SESSION['user_id'] = $id;
-            $_SESSION['username'] = $db_username;
-            $_SESSION['role'] = $role;
+        $_SESSION['user_id'] = $id;
+        $_SESSION['username'] = $db_username;
+        $_SESSION['role'] = $role;
 
-            if ($role === 'admin') {
-                header("Location: Admin/admin_dashboard.php");
-            } else {
-                header("Location: customer/dashboard.php");
-            }
+        // Admin login remains unchanged
+        if ($role === 'admin') {
+
+            unset($_SESSION['pending_qr_token']);
+
+            header("Location: Admin/admin_dashboard.php");
             exit;
-
-        } else {
-            echo "Invalid password!";
         }
+
+        // Check whether customer arrived through a table QR code
+        if ($role === 'user' && !empty($_SESSION['pending_qr_token'])) {
+
+            $qr_token = $_SESSION['pending_qr_token'];
+
+            $qr_stmt = $conn->prepare("
+                SELECT
+                    rt.id AS table_id,
+                    rt.hotel_id,
+                    rt.table_number
+                FROM restaurant_tables rt
+                WHERE rt.qr_token = ?
+                AND rt.status = 'Active'
+                LIMIT 1
+            ");
+
+            if ($qr_stmt) {
+
+                $qr_stmt->bind_param("s", $qr_token);
+                $qr_stmt->execute();
+
+                $qr_result = $qr_stmt->get_result();
+                $qr_table = $qr_result->fetch_assoc();
+
+                $qr_stmt->close();
+
+                if ($qr_table) {
+
+                    // Save scanned table details
+                    $_SESSION['qr_hotel_id'] = $qr_table['hotel_id'];
+                    $_SESSION['qr_table_id'] = $qr_table['table_id'];
+                    $_SESSION['qr_table_number'] = $qr_table['table_number'];
+
+                    unset($_SESSION['pending_qr_token']);
+
+                    header("Location: customer/menu.php?hotel_id=" .
+                        urlencode($qr_table['hotel_id']));
+                    exit;
+                }
+            }
+
+            // Invalid or inactive QR token
+            unset($_SESSION['pending_qr_token']);
+            unset($_SESSION['qr_hotel_id']);
+            unset($_SESSION['qr_table_id']);
+            unset($_SESSION['qr_table_number']);
+
+            $error = "Invalid or inactive table QR code.";
+        }
+
+        // Normal customer login
+        if (!isset($error)) {
+            header("Location: customer/dashboard.php");
+            exit;
+        }
+
+    } else {
+        echo "Invalid password!";
+    }
 
     } else {
 
@@ -50,6 +109,9 @@ if ($stmt2->num_rows == 1) {
     $stmt2->fetch();
 
     if ($password === $db_password) {
+
+        unset($_SESSION['pending_qr_token']);
+
         $_SESSION['user_id'] = $id;
         $_SESSION['username'] = $db_name;  // store manager name in session
         $_SESSION['role'] = 'manager';

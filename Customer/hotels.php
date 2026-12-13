@@ -137,7 +137,7 @@ $conn->close();
             <div class="hotel-info">
                 <h3><?php echo htmlspecialchars($row['hotel_name']); ?></h3>
                 <p>📍 <?php echo htmlspecialchars($row['location']); ?></p>
-                <a href="menu.php?hotel_id=<?php echo $row['id']; ?>" class="select-btn">
+                <a href="select_table.php?hotel_id=<?php echo $row['id']; ?>" class="select-btn">
                     View Menu
                 </a>
             </div>

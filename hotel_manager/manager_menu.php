@@ -146,6 +146,7 @@ img { width:70px; height:50px; object-fit:cover; border-radius:8px; }
         <a href="manager_dashboard.php">🏠 Dashboard</a>
         <a href="view_order.php">📦 View Orders</a>
         <a href="manager_menu.php" class="active">🍽 Manage Menu</a>
+        <a href="manage_tables.php">🪑 Manage Tables</a>
         <a href="manager_profile.php">👤 Profile</a>
         <a href="../logout.php">🚪 Logout</a>
     </div>

@@ -92,6 +92,7 @@ body { background:#0b1220; color:#e5e7eb; }
         <a href="manager_dashboard.php">🏠 Dashboard</a>
         <a href="view_order.php">📦 View Orders</a>
         <a href="manager_menu.php">🍽 Manage Menu</a>
+        <a href="manage_tables.php">🪑 Manage Tables</a>
         <a href="profile.php" class="active">👤 Profile</a>
         <a href="../logout.php">🚪 Logout</a>
     </div>

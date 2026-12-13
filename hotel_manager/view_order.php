@@ -9,9 +9,8 @@ if (!isset($_SESSION['hotel_id'])) {
 
 $hotel_id = $_SESSION['hotel_id'];
 
-/* ==============================
-   UPDATE ORDER STATUS
-================================= */
+/* UPDATE ORDER STATUS */
+
 if(isset($_POST['update_status'])){
     $order_id = intval($_POST['order_id']);
     $new_status = $_POST['status'];
@@ -42,11 +41,22 @@ if(isset($_GET['delete'])){
 /* ==============================
    FETCH ORDERS
 ================================= */
-$sql = "SELECT o.*, u.username AS customer_name
-        FROM orders o
-        JOIN users u ON o.user_id = u.id
-        WHERE o.hotel_id = ?
-        ORDER BY o.order_date DESC";
+$sql = "
+    SELECT
+        o.*,
+        u.username AS customer_name,
+        rt.table_number,
+        ts.session_status
+    FROM orders o
+    LEFT JOIN users u
+        ON o.user_id = u.id
+    LEFT JOIN table_sessions ts
+        ON o.table_session_id = ts.id
+    LEFT JOIN restaurant_tables rt
+        ON ts.table_id = rt.id
+    WHERE o.hotel_id = ?
+    ORDER BY o.order_date DESC
+";
 
 $stmt = $conn->prepare($sql);
 $stmt->bind_param("i", $hotel_id);
@@ -168,6 +178,7 @@ h1{margin-bottom:20px;}
     <a href="manager_dashboard.php">🏠 Dashboard</a>
     <a href="view_order.php" class="active">📦 View Orders</a>
     <a href="manager_menu.php">🍽 Manage Menu</a>
+    <a href="manage_tables.php">🪑 Manage Tables</a>
     <a href="manager_profile.php">👤 Profile</a>
     <a href="../logout.php">🚪 Logout</a>
 </div>
@@ -184,9 +195,22 @@ h1{margin-bottom:20px;}
     <div class="order-header">
         <div>
             <strong>Order #<?php echo $row['id']; ?></strong><br>
-            Customer: <?php echo htmlspecialchars($row['customer_name']); ?><br>
-            Total: ₹<?php echo number_format($row['total_amount'],2); ?><br>
-            Date: <?php echo $row['order_date']; ?>
+
+            Customer:
+            <?php echo htmlspecialchars($row['customer_name'] ?? 'Guest'); ?><br>
+
+            Table:
+            <strong>
+                <?php
+                echo !empty($row['table_number'])
+                    ? 'Table ' . htmlspecialchars($row['table_number'])
+                    : 'Online / No Table';
+                ?>
+            </strong><br>
+
+            Total: ₹<?php echo number_format($row['total_amount'], 2); ?><br>
+
+            Date: <?php echo htmlspecialchars($row['order_date']); ?>
         </div>
 
         <div>
