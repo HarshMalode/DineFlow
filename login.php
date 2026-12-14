@@ -1,139 +1,162 @@
+
 <?php
 session_start();
 include 'db.php';
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
-    $username = trim($_POST['username']);
-    $password = trim($_POST['password']);
+    $username = trim($_POST['username'] ?? '');
+    $password = $_POST['password'] ?? '';
 
-    // Check users table
-    $stmt = $conn->prepare("SELECT id, username, password, role FROM users WHERE username=?");
+    // To Check Admin and Customer accounts
+    $stmt = $conn->prepare(
+        "SELECT id, username, password, role
+         FROM users WHERE username = ? LIMIT 1"
+    );
     $stmt->bind_param("s", $username);
     $stmt->execute();
-    $stmt->store_result();
+    $result = $stmt->get_result();
+    $user = $result->fetch_assoc();
+    $stmt->close();
 
-    if ($stmt->num_rows == 1) {
+    if ($user) {
 
-        $stmt->bind_result($id, $db_username, $db_password, $role);
-        $stmt->fetch();
+        if ($password === $user['password']) {
 
-            
-    if ($password === $db_password) {
+            $_SESSION['user_id'] = $user['id'];
+            $_SESSION['username'] = $user['username'];
+            $_SESSION['role'] = $user['role'];
 
-        $_SESSION['user_id'] = $id;
-        $_SESSION['username'] = $db_username;
-        $_SESSION['role'] = $role;
+            if ($user['role'] === 'admin') {
+                unset($_SESSION['pending_qr_token']);
+                header("Location: Admin/admin_dashboard.php");
+                exit;
+            }
 
-        // Admin login remains unchanged
-        if ($role === 'admin') {
+            // Existing QR customer login
+            if (
+                $user['role'] === 'user' &&
+                !empty($_SESSION['pending_qr_token'])
+            ) {
 
-            unset($_SESSION['pending_qr_token']);
+                $qr_token = $_SESSION['pending_qr_token'];
 
-            header("Location: Admin/admin_dashboard.php");
-            exit;
-        }
-
-        // Check whether customer arrived through a table QR code
-        if ($role === 'user' && !empty($_SESSION['pending_qr_token'])) {
-
-            $qr_token = $_SESSION['pending_qr_token'];
-
-            $qr_stmt = $conn->prepare("
-                SELECT
-                    rt.id AS table_id,
-                    rt.hotel_id,
-                    rt.table_number
-                FROM restaurant_tables rt
-                WHERE rt.qr_token = ?
-                AND rt.status = 'Active'
-                LIMIT 1
-            ");
-
-            if ($qr_stmt) {
+                $qr_stmt = $conn->prepare("
+                    SELECT id AS table_id, hotel_id, table_number
+                    FROM restaurant_tables
+                    WHERE qr_token = ? AND status = 'Active'
+                    LIMIT 1
+                ");
 
                 $qr_stmt->bind_param("s", $qr_token);
                 $qr_stmt->execute();
 
-                $qr_result = $qr_stmt->get_result();
-                $qr_table = $qr_result->fetch_assoc();
-
+                $qr_table = $qr_stmt->get_result()->fetch_assoc();
                 $qr_stmt->close();
 
                 if ($qr_table) {
 
-                    // Save scanned table details
                     $_SESSION['qr_hotel_id'] = $qr_table['hotel_id'];
                     $_SESSION['qr_table_id'] = $qr_table['table_id'];
                     $_SESSION['qr_table_number'] = $qr_table['table_number'];
 
                     unset($_SESSION['pending_qr_token']);
 
-                    header("Location: customer/menu.php?hotel_id=" .
-                        urlencode($qr_table['hotel_id']));
+                    header(
+                        "Location: customer/menu.php?hotel_id=" .
+                        urlencode($qr_table['hotel_id'])
+                    );
                     exit;
                 }
+
+                unset($_SESSION['pending_qr_token']);
+                unset($_SESSION['qr_hotel_id']);
+                unset($_SESSION['qr_table_id']);
+                unset($_SESSION['qr_table_number']);
+
+                $error = "Invalid or inactive table QR code.";
             }
 
-            // Invalid or inactive QR token
-            unset($_SESSION['pending_qr_token']);
-            unset($_SESSION['qr_hotel_id']);
-            unset($_SESSION['qr_table_id']);
-            unset($_SESSION['qr_table_number']);
+            if (!isset($error)) {
+                header("Location: customer/dashboard.php");
+                exit;
+            }
 
-            $error = "Invalid or inactive table QR code.";
-        }
-
-        // Normal customer login
-        if (!isset($error)) {
-            header("Location: customer/dashboard.php");
-            exit;
+        } else {
+            $error = "Invalid password!";
         }
 
     } else {
-        echo "Invalid password!";
+
+        // To Check Manager account
+        $stmt2 = $conn->prepare(
+            "SELECT id, name, password, hotel_id
+             FROM managers WHERE name = ? LIMIT 1"
+        );
+        $stmt2->bind_param("s", $username);
+        $stmt2->execute();
+
+        $manager = $stmt2->get_result()->fetch_assoc();
+        $stmt2->close();
+
+        if ($manager) {
+
+            if ($password === $manager['password']) {
+
+                unset($_SESSION['pending_qr_token']);
+
+                $_SESSION['user_id'] = $manager['id'];
+                $_SESSION['username'] = $manager['name'];
+                $_SESSION['role'] = 'manager';
+                $_SESSION['hotel_id'] = $manager['hotel_id'];
+
+                header("Location: hotel_manager/manager_dashboard.php");
+                exit;
+
+            } else {
+                $error = "Invalid password!";
+            }
+
+        } else {
+
+            // To Check Kitchen Supervisor account using email
+            $stmt3 = $conn->prepare(
+                "SELECT id, name, email, password, hotel_id
+                 FROM kitchen_supervisors
+                 WHERE email = ? LIMIT 1"
+            );
+            $stmt3->bind_param("s", $username);
+            $stmt3->execute();
+
+            $supervisor = $stmt3->get_result()->fetch_assoc();
+            $stmt3->close();
+
+            if ($supervisor) {
+
+                if (password_verify($password, $supervisor['password'])) {
+
+                    unset($_SESSION['pending_qr_token']);
+
+                    $_SESSION['user_id'] = $supervisor['id'];
+                    $_SESSION['username'] = $supervisor['name'];
+                    $_SESSION['role'] = 'kitchen';
+                    $_SESSION['hotel_id'] = $supervisor['hotel_id'];
+                    $_SESSION['kitchen_supervisor_id'] = $supervisor['id'];
+
+                    header("Location: hotel_kitchen/kitchen_dashboard.php");
+                    exit;
+
+                } else {
+                    $error = "Invalid password!";
+                }
+
+            } else {
+                $error = "Invalid username or email!";
+            }
+        }
     }
-
-    } else {
-
-        // Check managers table
-     // Check managers table
-$stmt2 = $conn->prepare("SELECT id, name, password, hotel_id FROM managers WHERE name=?");
-$stmt2->bind_param("s", $username);
-$stmt2->execute();
-$stmt2->store_result();
-
-if ($stmt2->num_rows == 1) {
-
-    $stmt2->bind_result($id, $db_name, $db_password, $hotel_id);
-    $stmt2->fetch();
-
-    if ($password === $db_password) {
-
-        unset($_SESSION['pending_qr_token']);
-
-        $_SESSION['user_id'] = $id;
-        $_SESSION['username'] = $db_name;  // store manager name in session
-        $_SESSION['role'] = 'manager';
-        $_SESSION['hotel_id'] = $hotel_id;
-
-        header("Location: hotel_manager/manager_dashboard.php");
-        exit;
-    } else {
-        $error = "Invalid password!";
-    }
-
-} else {
-    $error = "Invalid username!";
-}
-
-    $stmt2->close();
-    }
-
-    $stmt->close();
 }
 ?>
-
 
 <!DOCTYPE html>
 <html lang="en">
@@ -169,7 +192,6 @@ body {
         center center / cover no-repeat;
 }
 
-/* MAIN LAYOUT */
 .main-container {
     width: 100%;
     max-width: 1450px;
@@ -249,7 +271,7 @@ body {
     max-width: 520px;
 }
 
-/* FEATURES */
+/* Features of DineFlow */
 .features {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -283,7 +305,6 @@ body {
     line-height: 1.6;
 }
 
-/* RIGHT SECTION */
 .right-panel {
     display: flex;
     align-items: center;
@@ -293,7 +314,7 @@ body {
     background: transparent;
 }
 
-/* LOGIN CARD */
+/* Login Container */
 .login-container {
     width: 100%;
     max-width: 450px;
@@ -339,7 +360,7 @@ body {
     margin-bottom: 25px;
 }
 
-/* ERROR */
+/* Errors */
 .error {
     background: rgba(248,113,113,0.15);
     color: #fca5a5;
@@ -350,7 +371,6 @@ body {
     font-size: 13px;
 }
 
-/* INPUTS */
 .input-group {
     position: relative;
     margin: 15px 0;
@@ -385,7 +405,7 @@ body {
     box-shadow: 0 0 10px rgba(56,189,248,0.2);
 }
 
-/* LOGIN BUTTON */
+/* Login button */
 .login-container button {
     width: 100%;
     padding: 14px;
@@ -405,7 +425,7 @@ body {
     box-shadow: 0 10px 25px rgba(56,189,248,0.3);
 }
 
-/* FOOTER */
+/* Footer */
 .login-footer {
     margin-top: 22px;
     color: #94a3b8;
@@ -422,7 +442,7 @@ body {
     text-decoration: underline;
 }
 
-/* HOME BUTTON */
+/* Home button */
 .home-btn {
     position: fixed;
     top: 20px;
@@ -537,7 +557,7 @@ body {
 
 <div class="main-container">
 
-    <!-- LEFT INFORMATION -->
+    <!-- Left information panel of DineFlow -->
     <section class="left-panel">
 
         <div class="brand">
@@ -611,7 +631,7 @@ body {
                     <input
                         type="text"
                         name="username"
-                        placeholder="Enter Username"
+                        placeholder="Enter Username or Email"
                         autocomplete="username"
                         required>
                 </div>

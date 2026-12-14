@@ -66,59 +66,9 @@ if ($table_number === '') {
         $seating_capacity
     );
 
-    
     if ($stmt->execute()) {
-
-        // Get the ID of the newly created table
-        $table_id = $conn->insert_id;
-
-        // Build the QR entry URL
-        $qr_url = "http://localhost:8012/DineFlow/customer/qr_entry.php?token="
-                . urlencode($qr_token);
-
-        // Define Python script and QR image paths
-        $python_script = realpath(__DIR__ . "/../python/qr_generator.py");
-
-        $qr_directory = __DIR__ . "/../assets/qr_codes";
-
-        // Create QR folder if it does not exist
-        if (!is_dir($qr_directory)) {
-            mkdir($qr_directory, 0755, true);
-        }
-
-        $qr_path = $qr_directory . "/table_" . $table_id . ".png";
-
-        if ($python_script === false || !is_dir($qr_directory)) {
-
-            $message = "Table added, but QR generation setup failed.";
-            $message_type = "error";
-
-        } else {
-
-            // Execute Python QR generator
-            $command = "py " .
-                escapeshellarg($python_script) . " " .
-                escapeshellarg($qr_url) . " " .
-                escapeshellarg($qr_path) . " 2>&1";
-
-            $output = [];
-            $return_code = 0;
-
-            exec($command, $output, $return_code);
-
-            if ($return_code === 0 && file_exists($qr_path)) {
-
-                header("Location: manage_tables.php?success=1");
-                exit;
-
-            } else {
-
-                $message = "Table added, but QR image generation failed.";
-                $message_type = "error";
-
-            }
-        }
-
+        header("Location: manage_tables.php?success=1");
+        exit;
     } else {
         if ($stmt->errno === 1062) {
             $message = "This table number already exists.";
@@ -129,183 +79,17 @@ if ($table_number === '') {
         $message_type = "error";
     }
 
-
     $stmt->close();
 }
 }
 
-
-// Edit an existing restaurant table
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['edit_table'])) {
-
-    // CSRF protection
-    if (
-        !isset($_POST['csrf_token']) ||
-        !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])
-    ) {
-        die("Invalid request. Please refresh the page.");
-    }
-
-    // Get submitted values
-    $table_id = (int)($_POST['table_id'] ?? 0);
-    $table_number = trim($_POST['table_number'] ?? '');
-    $seating_capacity = (int)($_POST['seating_capacity'] ?? 0);
-    $status = $_POST['status'] ?? '';
-    $occupancy_status = $_POST['occupancy_status'] ?? '';
-
-    // Validate inputs
-    if ($table_id <= 0) {
-        $message = "Invalid table selected.";
-        $message_type = "error";
-
-    } elseif ($table_number === '' || strlen($table_number) > 30) {
-        $message = "Enter a valid table number (maximum 30 characters).";
-        $message_type = "error";
-
-    } elseif ($seating_capacity < 1 || $seating_capacity > 30) {
-        $message = "Seating capacity must be between 1 and 30.";
-        $message_type = "error";
-
-    } elseif (!in_array($status, ['Active', 'Inactive'], true)) {
-        $message = "Invalid operational status selected.";
-        $message_type = "error";
-
-    } elseif (!in_array($occupancy_status, ['Available', 'Occupied', 'Reserved'], true)) {
-        $message = "Invalid occupancy status selected.";
-        $message_type = "error";
-
-    } else {
-
-        // Update table details and statuses
-        $stmt = $conn->prepare("
-            UPDATE restaurant_tables
-            SET
-                table_number = ?,
-                seating_capacity = ?,
-                status = ?,
-                occupancy_status = ?
-            WHERE id = ? AND hotel_id = ?
-        ");
-
-        $stmt->bind_param(
-            "sissii",
-            $table_number,
-            $seating_capacity,
-            $status,
-            $occupancy_status,
-            $table_id,
-            $hotel_id
-        );
-
-        if ($stmt->execute()) {
-            $stmt->close();
-            header("Location: manage_tables.php?edit_success=1");
-            exit;
-        }
-
-        if ($stmt->errno === 1062) {
-            $message = "This table number already exists.";
-        } else {
-            $message = "Unable to update table. Please try again.";
-        }
-
-        $message_type = "error";
-        $stmt->close();
-    }
-}
-
-   // Delete an existing restaurant table
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_table'])) {
-
-    if (
-        !isset($_POST['csrf_token']) ||
-        !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])
-    ) {
-        die("Invalid request. Please refresh the page.");
-    }
-
-    $table_id = (int)($_POST['table_id'] ?? 0);
-
-    if ($table_id <= 0) {
-        die("Invalid table selected.");
-    }
-
-    // Check that the table belongs to this manager
-    // and is currently available
-    $stmt = $conn->prepare("
-        SELECT id
-        FROM restaurant_tables
-        WHERE id = ?
-          AND hotel_id = ?
-          AND occupancy_status = 'Available'
-        LIMIT 1
-    ");
-
-    $stmt->bind_param("ii", $table_id, $hotel_id);
-    $stmt->execute();
-
-    $result = $stmt->get_result();
-    $table = $result->fetch_assoc();
-    $stmt->close();
-
-    if (!$table) {
-        die("Table cannot be deleted. It may be occupied, reserved, or unavailable.");
-    }
-
-    // Delete the table
-    $stmt = $conn->prepare("
-        DELETE FROM restaurant_tables
-        WHERE id = ? AND hotel_id = ?
-    ");
-
-    $stmt->bind_param("ii", $table_id, $hotel_id);
-
-    if ($stmt->execute() && $stmt->affected_rows === 1) {
-
-        // Delete its generated QR image
-        $qr_path = __DIR__ . "/../assets/qr_codes/table_" . $table_id . ".png";
-
-        if (file_exists($qr_path)) {
-            unlink($qr_path);
-        }
-
-        $stmt->close();
-
-        header("Location: manage_tables.php?delete_success=1");
-        exit;
-
-    } else {
-        $stmt->close();
-        die("Unable to delete table.");
-    }
-}
-
-// Success messages
 if (isset($_GET['success'])) {
     $message = "New restaurant table added successfully!";
-    $message_type = "success";
-}
-
-if (isset($_GET['edit_success'])) {
-    $message = "Table details updated successfully!";
-    $message_type = "success";
-}
-
-if (isset($_GET['delete_success'])) {
-    $message = "Restaurant table deleted successfully!";
-    $message_type = "success";
 }
 
 // Fetch all tables belonging to this manager's restaurant
 $stmt = $conn->prepare("
-    SELECT
-    id,
-    table_number,
-    seating_capacity,
-    status,
-    occupancy_status,
-    last_activity,
-    created_at
+    SELECT id, table_number, seating_capacity, status, occupancy_status, created_at
     FROM restaurant_tables
     WHERE hotel_id = ?
     ORDER BY id DESC
@@ -389,85 +173,118 @@ body {
 }
 
 /* SIDEBAR */
-
 .sidebar {
     position: fixed;
     top: 0;
     left: 0;
-    width: 250px;
+
+    width: 260px;
+    min-width: 260px;
+    max-width: 260px;
+
     height: 100vh;
-    padding: 30px 18px;
-    background: var(--sidebar);
-    border-right: 1px solid var(--border);
-    z-index: 100;
+    min-height: 100vh;
+    box-sizing: border-box;
+
+    background: #020617;
+    border-right: 1px solid #1e293b;
+
+    padding: 25px 15px;
+
+    display: flex;
+    flex-direction: column;
+
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    z-index: 1000;
+}
+
+.sidebar h2 {
+    color: #38bdf8;
+    font-size: 20px;
+    margin: 0 0 25px;
+    white-space: nowrap;
 }
 
 .brand {
     text-align: center;
-    font-size: 25px;
+    font-size: 23px;
     font-weight: 700;
-    color: var(--cyan);
-    margin-bottom: 42px;
-}
-
-.brand span {
-    color: var(--white);
+    color: #38bdf8;
+    margin-bottom: 45px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
 }
 
 .nav-label {
     color: #64748b;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 600;
-    letter-spacing: 1.5px;
-    margin: 25px 12px 13px;
+    letter-spacing: 1.2px;
+    margin: 20px 12px 15px;
 }
 
 .sidebar ul {
     list-style: none;
+    padding: 0;
+    margin: 0;
+    width: 100%;
 }
 
-.sidebar li {
+.sidebar ul li {
+    width: 100%;
     margin-bottom: 8px;
 }
 
-.sidebar a {
+.sidebar ul li a {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 13px 14px;
-    border-radius: 9px;
+
+    width: 100%;
+    min-height: 44px;
+    box-sizing: border-box;
+
+    padding: 12px;
+    border-radius: 8px;
+
+    color: #cbd5e1;
     text-decoration: none;
-    color: #a8b5c8;
     font-size: 13px;
-    transition: .25s;
+
+    white-space: nowrap;
+    overflow: hidden;
 }
 
-.sidebar a:hover {
-    background: rgba(56,189,248,.07);
-    color: var(--white);
+.nav-icon {
+    width: 22px;
+    min-width: 22px;
+    text-align: center;
 }
 
-.sidebar a.active {
-    background: rgba(56,189,248,.11);
-    color: var(--cyan);
-    border: 1px solid rgba(56,189,248,.18);
-    box-shadow: inset 3px 0 var(--cyan);
+.sidebar ul li a:hover,
+.sidebar ul li a.active {
+    background: #1e293b;
+    color: #38bdf8;
 }
 
 .sidebar .logout {
     position: absolute;
     bottom: 25px;
-    left: 18px;
-    right: 18px;
+    left: 15px;
+    right: 15px;
 }
 
 /* MAIN CONTENT */
+
 .main-content {
-    margin-left: 250px;
-    padding: 38px 25px;
+    margin-left: 260px;
+    width: calc(100% - 260px);
     min-height: 100vh;
-    width: auto;
+
     box-sizing: border-box;
+    padding: 40px 25px;
 }
 
 .content {
@@ -772,59 +589,6 @@ tbody tr:last-child td {
     font-weight: 500;
 }
 
-
-/* TABLE STATUS UPDATE FORM */
-
-.status-update-form {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    min-width: 150px;
-    margin-top: 12px;
-}
-
-.status-update-form label {
-    color: #94a3b8;
-    font-size: 10px;
-    font-weight: 500;
-}
-
-.status-update-form select {
-    width: 100%;
-    height: 36px;
-    padding: 0 10px;
-    color: #f8fafc;
-    background: #0a1425;
-    border: 1px solid #293951;
-    border-radius: 7px;
-    outline: none;
-    font-size: 11px;
-    cursor: pointer;
-}
-
-.status-update-form select:focus {
-    border-color: #38bdf8;
-}
-
-.status-update-form button {
-    width: 100%;
-    height: 35px;
-    margin-top: 4px;
-    color: #061321;
-    background: linear-gradient(135deg, #38bdf8, #0ea5e9);
-    border: none;
-    border-radius: 7px;
-    font-size: 10px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: 0.2s;
-}
-
-.status-update-form button:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(56,189,248,.2);
-}
-
 /* STATUS BADGES */
 
 .status {
@@ -878,27 +642,29 @@ tbody tr:last-child td {
 
 /* RESPONSIVE */
 
-/* Tablet and smaller desktop screens */
-@media (max-width: 1000px) {
+@media(max-width: 1000px) {
+    .main-content {
+        padding: 30px 24px;
+    }
+
     .sidebar {
         width: 220px;
     }
 
     .main-content {
         margin-left: 220px;
-        width: calc(100% - 220px);
-        padding: 30px 24px;
     }
 }
 
-/* Mobile screens */
-@media (max-width: 700px) {
+@media(max-width: 768px) {
+
     .sidebar {
         position: relative;
         width: 100%;
+        min-width: 100%;
+        max-width: 100%;
         height: auto;
-        min-height: 0;
-        padding: 18px;
+        min-height: auto;
     }
 
     .brand {
@@ -906,285 +672,29 @@ tbody tr:last-child td {
     }
 
     .sidebar ul {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 5px;
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 6px;
     }
 
     .sidebar li {
-        margin: 0;
-    }
-
-    .sidebar a {
-        padding: 9px 10px;
-        font-size: 11px;
+        margin-bottom: 0;
     }
 
     .sidebar .logout {
         position: static;
-        margin-top: 12px;
+        margin-top: 15px;
     }
 
     .main-content {
-        width: 100%;
         margin-left: 0;
-        padding: 23px 16px;
+        width: 100%;
+        padding: 20px;
     }
 
     .stats {
         grid-template-columns: 1fr;
     }
-
-    .topbar {
-        align-items: flex-start;
-        flex-wrap: wrap;
-    }
-
-    h1 {
-        font-size: 24px;
-    }
-
-    .panel {
-        padding: 19px;
-    }
-
-    .add-form {
-        flex-direction: column;
-        align-items: stretch;
-    }
-
-    .add-form input {
-        width: 100%;
-        max-width: 100%;
-        min-width: 0;
-    }
-
-    .add-btn {
-        width: 100%;
-    }
-
-    .table-toolbar {
-        align-items: flex-start;
-        flex-direction: column;
-    }
-
-    .search-box {
-        width: 100%;
-    }
-}
-
-/* EDIT TABLE MODAL — available on desktop and mobile */
-.modal-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, .75);
-    z-index: 1000;
-    justify-content: center;
-    align-items: center;
-    padding: 20px;
-}
-
-.modal-box {
-    width: 100%;
-    max-width: 430px;
-    max-height: calc(100vh - 40px);
-    overflow-y: auto;
-    padding: 28px;
-    background: #111c30;
-    border: 1px solid var(--border);
-    border-radius: 15px;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, .4);
-}
-
-.modal-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-}
-
-.modal-header h2 {
-    font-size: 19px;
-}
-
-.close-btn {
-    background: none;
-    border: none;
-    color: var(--muted);
-    font-size: 27px;
-    cursor: pointer;
-}
-
-.modal-description {
-    color: var(--muted);
-    font-size: 11px;
-    margin: 10px 0 22px;
-}
-
-.edit-form {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-.edit-form label {
-    color: #cbd5e1;
-    font-size: 12px;
-    margin-top: 8px;
-}
-
-
-/* EDIT FORM INPUTS AND DROPDOWNS */
-
-.edit-form input,
-.edit-form select {
-    width: 100%;
-    height: 46px;
-    padding: 0 14px;
-    color: #f8fafc;
-    background-color: #0a1425;
-    border: 1px solid #2a3b55;
-    border-radius: 9px;
-    outline: none;
-    font-size: 12px;
-    font-family: 'Poppins', sans-serif;
-    transition: all 0.25s ease;
-}
-
-/* Focus effect */
-
-.edit-form input:focus,
-.edit-form select:focus {
-    border-color: #38bdf8;
-    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.12);
-}
-
-/* Dropdown appearance */
-
-.edit-form select {
-    cursor: pointer;
-    appearance: none;
-    -webkit-appearance: none;
-    padding-right: 38px;
-
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2338bdf8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-
-    background-repeat: no-repeat;
-    background-position: right 14px center;
-}
-
-/* Dropdown options */
-
-.edit-form select option {
-    background: #111c30;
-    color: #f8fafc;
-    padding: 10px;
-}
-
-/* Hover effect */
-
-.edit-form select:hover,
-.edit-form input:hover {
-    border-color: #38bdf8;
-}
-
-.modal-actions {
-    display: flex;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-top: 20px;
-}
-
-.cancel-btn,
-.save-btn {
-    padding: 10px 17px;
-    border-radius: 8px;
-    font-size: 11px;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.cancel-btn {
-    color: var(--white);
-    background: #263449;
-    border: 1px solid var(--border);
-}
-
-.save-btn {
-    color: #061321;
-    background: var(--cyan);
-    border: none;
-}
-
-/* EDIT BUTTON */
-button.edit-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 75px;
-    height: 34px;
-    padding: 0 16px;
-    background: rgba(56, 189, 248, .12);
-    color: #38bdf8;
-    border: 1px solid rgba(56, 189, 248, .4);
-    border-radius: 7px;
-    font-family: 'Poppins', sans-serif;
-    font-size: 11px;
-    font-weight: 600;
-    cursor: pointer;
-    box-shadow: none;
-}
-
-button.edit-btn:hover {
-    background: #38bdf8;
-    color: #061321;
-}
-
-.view-qr-btn {
-    display: inline-block;
-    padding: 8px 14px;
-    margin: 4px;
-    background: #38bdf8;
-    color: #0b1120;
-    border: 1px solid #38bdf8;
-    border-radius: 6px;
-    font-size: 13px;
-    font-weight: 600;
-    text-decoration: none;
-    text-align: center;
-    cursor: pointer;
-    transition: all 0.3s ease;
-}
-
-.view-qr-btn:hover {
-    background: #0ea5e9;
-    border-color: #0ea5e9;
-    color: #ffffff;
-    transform: translateY(-2px);
-}
-
-.delete-form {
-    margin-top: 12px;
-}
-
-.delete-table-btn {
-    width: 100%;
-    padding: 11px;
-    background: rgba(248, 113, 113, 0.12);
-    color: #f87171;
-    border: 1px solid rgba(248, 113, 113, 0.4);
-    border-radius: 8px;
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: 0.3s ease;
-}
-
-.delete-table-btn:hover {
-    background: #ef4444;
-    color: white;
 }
 
 </style>
@@ -1193,53 +703,76 @@ button.edit-btn:hover {
 <body>
 
 <!-- SIDEBAR -->
-
 <aside class="sidebar">
 
-    <div class="brand">Dine<span>Flow</span></div>
-
-    <p class="nav-label">MAIN MENU</p>
+    <div class="brand">
+        <?= htmlspecialchars($restaurant_name); ?>
+    </div>
 
     <ul>
         <li>
             <a href="manager_dashboard.php">
-                🏠 Dashboard
+                <span class="nav-icon">🏠</span>
+                <span>Dashboard</span>
             </a>
         </li>
 
         <li>
             <a href="view_order.php">
-                📦 View Orders
+                <span class="nav-icon">📦</span>
+                <span>View Orders</span>
             </a>
         </li>
 
         <li>
             <a href="manager_menu.php">
-                🍽 Manage Menu
+                <span class="nav-icon">🍽️</span>
+                <span>Manage Menu</span>
             </a>
         </li>
 
         <li>
             <a href="manage_tables.php" class="active">
-                🪑 Manage Tables
+                <span class="nav-icon">🪑</span>
+                <span>Manage Tables</span>
+            </a>
+        </li>
+
+        <li>
+            <a href="manage_kitchen.php">
+                <span class="nav-icon">👨‍🍳</span>
+                <span>Manage Kitchen</span>
+            </a>
+        </li>
+
+        <li>
+            <a href="manager_inventory.php">
+                <span class="nav-icon">📋</span>
+                Ingredients
+            </a>
+        </li>
+
+        <li>
+            <a href="manager_inventory_analytics.php">
+                <span class="nav-icon">📊</span>
+                Inventory Analytics
             </a>
         </li>
 
         <li>
             <a href="manager_profile.php">
-                👤 Profile
+                <span class="nav-icon">👤</span>
+                <span>Profile</span>
             </a>
         </li>
+        <li>
+            <a href="../logout.php">
+                <span class="nav-icon">🔒</span>
+                <span>Logout</span>
+            </a>
     </ul>
 
-    <div class="logout">
-        <a href="../logout.php">
-            🔒 Logout
-        </a>
-    </div>
-
 </aside>
-
 
 <!-- MAIN CONTENT -->
 
@@ -1419,7 +952,6 @@ button.edit-btn:hover {
                         <th>Occupancy</th>
                         <th>Status</th>
                         <th>Created Date</th>
-                        <th>Actions</th>
                     </tr>
 
                 </thead>
@@ -1470,33 +1002,6 @@ button.edit-btn:hover {
                                     <?= htmlspecialchars($table['created_at']); ?>
                                 </td>
 
-                                
-                            
-                                <td>
-                                   
-                                <button
-                                    type="button"
-                                    class="edit-btn"
-                                    data-table-id="<?= (int)$table['id']; ?>"
-                                    data-table-number="<?= htmlspecialchars($table['table_number'], ENT_QUOTES, 'UTF-8'); ?>"
-                                    data-capacity="<?= (int)$table['seating_capacity']; ?>"
-                                    data-status="<?= htmlspecialchars($table['status'], ENT_QUOTES, 'UTF-8'); ?>"
-                                    data-occupancy="<?= htmlspecialchars($table['occupancy_status'], ENT_QUOTES, 'UTF-8'); ?>"
-                                >
-                                    Edit
-                                </button>
-                                <a
-                                    href="view_qr.php?table_id=<?= (int)$table['id']; ?>"
-                                    class="view-qr-btn"
-                                    style="text-decoration:none;"
-                                >
-                                    View QR
-                                </a>
-
-                                </td>
-
-
-
                             </tr>
 
                         <?php endforeach; ?>
@@ -1504,7 +1009,7 @@ button.edit-btn:hover {
                     <?php else: ?>
 
                         <tr>
-                            <td colspan="7">
+                            <td colspan="6">
 
                                 <div class="empty-state">
 
@@ -1545,119 +1050,9 @@ button.edit-btn:hover {
 </main>
 
 
-<!-- EDIT TABLE MODAL -->
-<div id="editModal" class="modal-overlay">
-    <div class="modal-box">
-
-        <div class="modal-header">
-            <h2>Edit Table</h2>
-            <button type="button" class="close-btn"
-                onclick="closeEditModal()">&times;</button>
-        </div>
-
-        <p class="modal-description">
-            Update table details and operational status.
-        </p>
-
-        <form method="POST" class="edit-form">
-
-            <input type="hidden" name="edit_table" value="1">
-
-            <input type="hidden" name="table_id" id="editTableId">
-
-            <input type="hidden" name="csrf_token"
-                value="<?= htmlspecialchars($_SESSION['csrf_token']); ?>">
-
-            <label>Table Number</label>
-            <input type="text" name="table_number"
-                id="editTableNumber" maxlength="30" required>
-
-            <label>Seating Capacity</label>
-            <input type="number" name="seating_capacity"
-                id="editCapacity" min="1" max="30" required>
-
-            
-            <label>Operational Status</label>
-            <select name="status" id="editStatus" required>
-                <option value="Active">Active</option>
-                <option value="Inactive">Inactive</option>
-            </select>
-
-            <label>Occupancy Status</label>
-            <select name="occupancy_status" id="editOccupancy" required>
-                <option value="Available">Available</option>
-                <option value="Occupied">Occupied</option>
-                <option value="Reserved">Reserved</option>
-            </select>
-
-
-            <div class="modal-actions">
-                <button type="button" class="cancel-btn"
-                    onclick="closeEditModal()">Cancel</button>
-
-                <button type="submit" class="save-btn">
-                    Save Changes
-                </button>
-            </div>
-
-        </form>
-        <form method="POST" class="delete-form"
-      onsubmit="return confirm('Are you sure you want to delete this table?');">
-
-    <input type="hidden" name="delete_table" value="1">
-
-    <input type="hidden" name="table_id" id="deleteTableId">
-
-    <input type="hidden" name="csrf_token"
-           value="<?= htmlspecialchars($_SESSION['csrf_token']); ?>">
-
-    <button type="submit" class="delete-table-btn">
-        Delete Table
-    </button>
-
-</form>
-    </div>
-</div>
-
 <!-- LIVE TABLE SEARCH -->
 
 <script>
-
-
-document.addEventListener('click', function(event) {
-    const button = event.target.closest('.edit-btn');
-
-    if (button) {
-        document.getElementById('editTableId').value =
-            button.dataset.tableId;
-
-        document.getElementById('editTableNumber').value =
-            button.dataset.tableNumber;
-
-        document.getElementById('editCapacity').value =
-            button.dataset.capacity;
-
-        document.getElementById('editStatus').value =
-        button.dataset.status;
-
-        document.getElementById('editOccupancy').value =
-        button.dataset.occupancy;
-
-        document.getElementById('deleteTableId').value =
-        button.dataset.tableId;
-
-        document.getElementById('editModal').style.display = 'flex';
-    }
-
-    if (event.target.id === 'editModal') {
-        closeEditModal();
-    }
-});
-
-function closeEditModal() {
-    document.getElementById('editModal').style.display = 'none';
-}
-
 
 const searchInput = document.getElementById('tableSearch');
 const tableBody = document.getElementById('tableBody');
